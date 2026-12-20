@@ -15,3 +15,13 @@
 - **測試**：`npm test` 24/24 通過；gitleaks 無外洩
 - **線上實測**：/ 200、/?demo 200（中文 demo 正常、無 JS 錯誤）、GET /api 200、POST /api 未登入回「缺少登入資訊」、/ics 400（缺 e）、/ics?e=abc 404、/cover 302 預設圖、/app-manifest 200
 - **沒驗證的項目**：LINE 內實際登入、LIFF 圖卡發送、Workers AI 線上辨識、Google 日曆 OAuth（待 Client ID）、Share target picker 是否在 channel 層級開啟（LIFF Server API 不回傳此設定）
+
+## v1.0.1 填入 Google OAuth Client ID — 2026-12-21 03:08 台北時間（2026-12-20 11:08 美西）
+
+- **變更**：`src/app.js` 的 `GOOGLE_CLIENT_ID` 填入 GCP 專案 leafy-byte-23zd3 的 Web OAuth Client ID `621805463743-3sfeujr6gs6rghdpt8l6c91qo4jk5ikh.apps.googleusercontent.com`；版本升為 v1.0.1（`scripts/bump-version.sh patch`，sw 快取 `linecal-v1.0.1`），`sh build.sh` 重新產生 index.html 與 functions/api.js、functions/ics.js
+- **部署指令**：`wrangler pages deploy . --project-name line-calendar --branch main`（functions/ 由 wrangler 編成 Functions bundle 一併上傳）
+- **Production Deployment ID**：`602ff117-53c2-40a4-b44e-dae1f3b66be3`
+- **回滾目標**：`739b15f0-8994-4c13-a2a1-a68cd0dfb15d`（v1.0.0）
+- **測試**：`npm test` 24/24 通過；gitleaks 無外洩
+- **線上實測**：首頁 HTML 含 Google Client ID 與 LIFF ID `2012412693-gxXVcDPK`；version.json 為 v1.0.1；/ 200、GET /api 200、/app-manifest 200、/ics 400（缺 e，正常）
+- **沒驗證的項目**：Google 日曆 OAuth 實際授權流程（需使用者在瀏覽器登入 Google）
