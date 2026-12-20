@@ -1,0 +1,11 @@
+{
+  "name": "line-calendar",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "LINE 活動行事曆平台（Cloudflare Pages + Pages Functions + D1 + Workers AI）",
+  "scripts": {
+    "build": "sh build.sh",
+    "test": "node --test tests/*.test.js"
+  }
+}
