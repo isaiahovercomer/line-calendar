@@ -962,6 +962,9 @@ function flexLiffUri(evId, opts, extra) {
   var lid = (opts && opts.liffId) || (typeof LIFF_ID !== 'undefined' ? LIFF_ID : 'LIFF_ID');
   return 'https://liff.line.me/' + lid + '?e=' + encodeURIComponent(evId) + (extra || '');
 }
+function flexForwardButton(ev, opts, kind, color) {
+  return { type: 'button', style: 'link', height: 'sm', color: color, action: { type: 'uri', label: calL('↗ 轉傳給其他群組或朋友', '↗ Forward to Others'), uri: flexLiffUri(ev.id, opts, '&share=' + kind) } };
+}
 function flexCoverUrl(ev, opts) {
   var origin = (opts && opts.origin) || (typeof location !== 'undefined' && location.origin ? location.origin : 'https://line-calendar.pages.dev');
   var thKey = ev && CAL_THEMES[ev.theme] ? ev.theme : 'sky';
@@ -1007,7 +1010,8 @@ function buildInviteFlex(ev, rsvps, opts) {
 
     var buttons = [
       { type: 'button', style: 'primary', color: th.c, height: 'md', action: { type: 'uri', label: calL('回覆參加／看詳情', 'RSVP / Details'), uri: openUri } },
-      { type: 'button', style: 'secondary', color: th.soft, height: 'sm', action: { type: 'uri', label: calL('📅 加入日曆', '📅 Add to Calendar'), uri: calUri } }
+      { type: 'button', style: 'secondary', color: th.soft, height: 'sm', action: { type: 'uri', label: calL('📅 加入日曆', '📅 Add to Calendar'), uri: calUri } },
+      flexForwardButton(ev, opts, 'invite', th.c)
     ];
     return {
       type: 'flex',
@@ -1058,7 +1062,10 @@ function buildRosterFlex(ev, rsvps, opts) {
         body: { type: 'box', layout: 'vertical', paddingAll: '20px', backgroundColor: '#FFFDF9', contents: body },
         footer: {
           type: 'box', layout: 'vertical', spacing: 'sm', paddingAll: '14px', backgroundColor: '#FFFDF9',
-          contents: [{ type: 'button', style: 'primary', color: th.c, action: { type: 'uri', label: calL('回覆／更新狀態', 'Update My RSVP'), uri: openUri } }]
+          contents: [
+            { type: 'button', style: 'primary', color: th.c, action: { type: 'uri', label: calL('回覆／更新狀態', 'Update My RSVP'), uri: openUri } },
+            flexForwardButton(ev, opts, 'roster', th.c)
+          ]
         }
       }
     };
@@ -1095,6 +1102,7 @@ function buildReminderFlex(ev, rsvps, opts) {
     } else if (mapUrl && /^https:\/\//.test(mapUrl)) {
       foot.push({ type: 'button', style: 'link', height: 'sm', color: th.c, action: { type: 'uri', label: calL('📍 開啟地圖', '📍 Open Map'), uri: mapUrl } });
     }
+    foot.push(flexForwardButton(ev, opts, 'remind', th.c));
     return {
       type: 'flex',
       altText: clipStr(calL('⏰ 提醒：', '⏰ Reminder: ') + ev.title + '（' + calWhenLabel(ev) + '）', 390),
@@ -1116,6 +1124,7 @@ var API_URL = '/api';
 
 /** 更新紀錄：新的放最上面；版本號顯示在每頁最下面。[版本, 日期, 中文, English] */
 var CHANGELOG = [
+  ['1.1.0', '2026/12/22', '三張 LINE 圖卡（邀請卡、名單卡、提醒卡）底部新增「↗ 轉傳給其他群組或朋友」按鈕，點擊後直接開啟 LINE 轉傳挑選器', 'Added a "↗ Forward to Others" button at the bottom of all three LINE Flex cards (invitation, roster, reminder), which opens the LINE share target picker directly'],
   ['1.0.1', '2026/12/21', '填入 Google OAuth Client ID，啟用選擇連動 Google 日曆', 'Added the Google OAuth Client ID to enable Google Calendar sync'],
   ['1.0.0', '2026/12/20', '第一版：白話文／聊天紀錄／網址／海報辨識建立活動（支援多活動批次匯入）、選擇連動 Google 日曆（含 LINE 內建瀏覽器一次性交接與免授權備案／.ics 下載）、LINE 圖卡分享與回覆名單、後台管理、中英文介面、PWA、使用教學', 'Initial release: natural-language and poster recognition (with batch import), Google Calendar sync with LINE external-browser handoff plus link/.ics fallbacks, LINE Flex cards and RSVPs, admin dashboard, bilingual UI, PWA, and user guide'],
 ];
@@ -1415,6 +1424,7 @@ function homeView(j, keepScroll) {
 }
 
 /* ================= 活動詳情、回覆、日曆同步、分享 ================= */
+var SHARE_OPENING = false;
 function loadEvent(eid) {
   var cached = cacheGet('ev.' + eid), shown = false;
   if (S && S.event.id === eid) { renderEventRoute(); shown = true; }
@@ -1431,6 +1441,20 @@ function loadEvent(eid) {
       PARAMS.delete('gcal');
       try { history.replaceState(null, '', '?e=' + encodeURIComponent(eid) + (DEMO ? '&demo' : '')); } catch (e) { }
       setTimeout(function () { handleGoogleSync(); }, 350);
+    }
+    // 由圖卡「轉傳」按鈕開啟（?share=invite|roster|remind）：直接開 LINE 轉傳挑選器，每次開啟只觸發一次
+    if (PARAMS.has('share')) {
+      var kind = PARAMS.get('share');
+      PARAMS.delete('share');
+      try { history.replaceState(null, '', PARAMS.toString() ? '?' + PARAMS.toString() : location.pathname); } catch (e) { }
+      if (!SHARE_OPENING) {
+        SHARE_OPENING = true;
+        var build = kind === 'roster' ? buildRosterFlex : kind === 'remind' ? buildReminderFlex : buildInviteFlex;
+        var msg = build(S.event, S.rsvps, flexOpts());
+        setTimeout(function () {
+          pickFlex(msg).then(function () { SHARE_OPENING = false; }, function () { SHARE_OPENING = false; });
+        }, 350);
+      }
     }
   }).catch(function (e) { if (!S || S.event.id !== eid) fail(e); else toast(e.message); });
 }

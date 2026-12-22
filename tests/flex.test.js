@@ -71,14 +71,34 @@ test('名單卡（buildRosterFlex）正確統計參加／待定／不參加與�
 test('提醒卡（buildReminderFlex）含線上聚會連結與無線上連結時改放地圖按鈕', () => {
   const flexOnline = S.buildReminderFlex(sampleEvent, sampleRsvps, opts);
   assertValidFlex(flexOnline);
-  assert.equal(flexOnline.contents.footer.contents.length, 2);
+  assert.equal(flexOnline.contents.footer.contents.length, 3);
   assert.equal(flexOnline.contents.footer.contents[1].action.uri, sampleEvent.onlineUrl);
 
   const offlineEv = Object.assign({}, sampleEvent, { onlineUrl: '', onlineType: '' });
   const flexMap = S.buildReminderFlex(offlineEv, sampleRsvps, opts);
   assertValidFlex(flexMap);
-  assert.equal(flexMap.contents.footer.contents.length, 2);
+  assert.equal(flexMap.contents.footer.contents.length, 3);
   assert.equal(flexMap.contents.footer.contents[1].action.uri, sampleEvent.mapUrl);
+});
+
+test('三張圖卡底部都有「轉傳」按鈕，連結帶 share 參數', () => {
+  const cards = [
+    ['buildInviteFlex', 'invite'],
+    ['buildRosterFlex', 'roster'],
+    ['buildReminderFlex', 'remind']
+  ];
+  for (const [fn, kind] of cards) {
+    for (const [lang, label] of [['zh', '↗ 轉傳給其他群組或朋友'], ['en', '↗ Forward to Others']]) {
+      const flex = S[fn](sampleEvent, sampleRsvps, Object.assign({}, opts, { lang }));
+      assertValidFlex(flex);
+      const foot = flex.contents.footer.contents;
+      const last = foot[foot.length - 1];
+      assert.equal(last.type, 'button');
+      assert.equal(last.action.label, label);
+      assert.equal(last.action.uri, 'https://liff.line.me/2012412693-TESTLIFF?e=e_flex1&share=' + kind);
+      assert.equal(foot.filter((b) => /[?&]share=/.test(b.action.uri)).length, 1, `${fn} 應只有一個轉傳按鈕`);
+    }
+  }
 });
 
 test('英文語系 Flex 圖卡正確產出', () => {

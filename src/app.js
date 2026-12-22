@@ -6,6 +6,7 @@ var API_URL = '/api';
 
 /** 更新紀錄：新的放最上面；版本號顯示在每頁最下面。[版本, 日期, 中文, English] */
 var CHANGELOG = [
+  ['1.1.0', '2026/12/22', '三張 LINE 圖卡（邀請卡、名單卡、提醒卡）底部新增「↗ 轉傳給其他群組或朋友」按鈕，點擊後直接開啟 LINE 轉傳挑選器', 'Added a "↗ Forward to Others" button at the bottom of all three LINE Flex cards (invitation, roster, reminder), which opens the LINE share target picker directly'],
   ['1.0.1', '2026/12/21', '填入 Google OAuth Client ID，啟用選擇連動 Google 日曆', 'Added the Google OAuth Client ID to enable Google Calendar sync'],
   ['1.0.0', '2026/12/20', '第一版：白話文／聊天紀錄／網址／海報辨識建立活動（支援多活動批次匯入）、選擇連動 Google 日曆（含 LINE 內建瀏覽器一次性交接與免授權備案／.ics 下載）、LINE 圖卡分享與回覆名單、後台管理、中英文介面、PWA、使用教學', 'Initial release: natural-language and poster recognition (with batch import), Google Calendar sync with LINE external-browser handoff plus link/.ics fallbacks, LINE Flex cards and RSVPs, admin dashboard, bilingual UI, PWA, and user guide'],
 ];
@@ -305,6 +306,7 @@ function homeView(j, keepScroll) {
 }
 
 /* ================= 活動詳情、回覆、日曆同步、分享 ================= */
+var SHARE_OPENING = false;
 function loadEvent(eid) {
   var cached = cacheGet('ev.' + eid), shown = false;
   if (S && S.event.id === eid) { renderEventRoute(); shown = true; }
@@ -321,6 +323,20 @@ function loadEvent(eid) {
       PARAMS.delete('gcal');
       try { history.replaceState(null, '', '?e=' + encodeURIComponent(eid) + (DEMO ? '&demo' : '')); } catch (e) { }
       setTimeout(function () { handleGoogleSync(); }, 350);
+    }
+    // 由圖卡「轉傳」按鈕開啟（?share=invite|roster|remind）：直接開 LINE 轉傳挑選器，每次開啟只觸發一次
+    if (PARAMS.has('share')) {
+      var kind = PARAMS.get('share');
+      PARAMS.delete('share');
+      try { history.replaceState(null, '', PARAMS.toString() ? '?' + PARAMS.toString() : location.pathname); } catch (e) { }
+      if (!SHARE_OPENING) {
+        SHARE_OPENING = true;
+        var build = kind === 'roster' ? buildRosterFlex : kind === 'remind' ? buildReminderFlex : buildInviteFlex;
+        var msg = build(S.event, S.rsvps, flexOpts());
+        setTimeout(function () {
+          pickFlex(msg).then(function () { SHARE_OPENING = false; }, function () { SHARE_OPENING = false; });
+        }, 350);
+      }
     }
   }).catch(function (e) { if (!S || S.event.id !== eid) fail(e); else toast(e.message); });
 }

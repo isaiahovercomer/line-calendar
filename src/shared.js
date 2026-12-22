@@ -741,6 +741,9 @@ function flexLiffUri(evId, opts, extra) {
   var lid = (opts && opts.liffId) || (typeof LIFF_ID !== 'undefined' ? LIFF_ID : 'LIFF_ID');
   return 'https://liff.line.me/' + lid + '?e=' + encodeURIComponent(evId) + (extra || '');
 }
+function flexForwardButton(ev, opts, kind, color) {
+  return { type: 'button', style: 'link', height: 'sm', color: color, action: { type: 'uri', label: calL('↗ 轉傳給其他群組或朋友', '↗ Forward to Others'), uri: flexLiffUri(ev.id, opts, '&share=' + kind) } };
+}
 function flexCoverUrl(ev, opts) {
   var origin = (opts && opts.origin) || (typeof location !== 'undefined' && location.origin ? location.origin : 'https://line-calendar.pages.dev');
   var thKey = ev && CAL_THEMES[ev.theme] ? ev.theme : 'sky';
@@ -786,7 +789,8 @@ function buildInviteFlex(ev, rsvps, opts) {
 
     var buttons = [
       { type: 'button', style: 'primary', color: th.c, height: 'md', action: { type: 'uri', label: calL('回覆參加／看詳情', 'RSVP / Details'), uri: openUri } },
-      { type: 'button', style: 'secondary', color: th.soft, height: 'sm', action: { type: 'uri', label: calL('📅 加入日曆', '📅 Add to Calendar'), uri: calUri } }
+      { type: 'button', style: 'secondary', color: th.soft, height: 'sm', action: { type: 'uri', label: calL('📅 加入日曆', '📅 Add to Calendar'), uri: calUri } },
+      flexForwardButton(ev, opts, 'invite', th.c)
     ];
     return {
       type: 'flex',
@@ -837,7 +841,10 @@ function buildRosterFlex(ev, rsvps, opts) {
         body: { type: 'box', layout: 'vertical', paddingAll: '20px', backgroundColor: '#FFFDF9', contents: body },
         footer: {
           type: 'box', layout: 'vertical', spacing: 'sm', paddingAll: '14px', backgroundColor: '#FFFDF9',
-          contents: [{ type: 'button', style: 'primary', color: th.c, action: { type: 'uri', label: calL('回覆／更新狀態', 'Update My RSVP'), uri: openUri } }]
+          contents: [
+            { type: 'button', style: 'primary', color: th.c, action: { type: 'uri', label: calL('回覆／更新狀態', 'Update My RSVP'), uri: openUri } },
+            flexForwardButton(ev, opts, 'roster', th.c)
+          ]
         }
       }
     };
@@ -874,6 +881,7 @@ function buildReminderFlex(ev, rsvps, opts) {
     } else if (mapUrl && /^https:\/\//.test(mapUrl)) {
       foot.push({ type: 'button', style: 'link', height: 'sm', color: th.c, action: { type: 'uri', label: calL('📍 開啟地圖', '📍 Open Map'), uri: mapUrl } });
     }
+    foot.push(flexForwardButton(ev, opts, 'remind', th.c));
     return {
       type: 'flex',
       altText: clipStr(calL('⏰ 提醒：', '⏰ Reminder: ') + ev.title + '（' + calWhenLabel(ev) + '）', 390),
