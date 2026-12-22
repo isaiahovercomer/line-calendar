@@ -25,3 +25,15 @@
 - **測試**：`npm test` 24/24 通過；gitleaks 無外洩
 - **線上實測**：首頁 HTML 含 Google Client ID 與 LIFF ID `2012412693-gxXVcDPK`；version.json 為 v1.0.1；/ 200、GET /api 200、/app-manifest 200、/ics 400（缺 e，正常）
 - **沒驗證的項目**：Google 日曆 OAuth 實際授權流程（需使用者在瀏覽器登入 Google）
+
+## v1.1.0 圖卡轉傳按鈕 — 2026-12-22 15:06 台北時間
+
+- **核准來源**：Isaiah 於聊天中指示「push 並部署到 Cloudflare Pages」
+- **變更**：`src/shared.js` 三張 Flex 圖卡（邀請卡、名單卡、提醒卡）底部新增「↗ 轉傳給其他群組或朋友」（英文「↗ Forward to Others」）按鈕，連結分別帶 `&share=invite`／`&share=roster`／`&share=remind`；`src/app.js` 在 `loadEvent` 偵測 `?share=` 時移除參數並直接呼叫 `pickFlex(...)` 開啟 LINE shareTargetPicker；`tests/flex.test.js` 新增驗證；版本升為 v1.1.0（`scripts/bump-version.sh`）
+- **commit**：`1c791d7`（已 push 到 origin/main）
+- **部署指令**：`wrangler pages deploy . --project-name line-calendar --branch main`
+- **Production Deployment ID**：`3590ba14-a264-405d-9c6b-47599bcd5dc9`（https://3590ba14.line-calendar.pages.dev）
+- **回滾目標**：`602ff117-53c2-40a4-b44e-dae1f3b66be3`（v1.0.1）
+- **測試**：`npm test` 25/25 通過；gitleaks 無外洩
+- **線上實測**：/ 200、/?demo 200、GET /api 200、/app-manifest 200、/ics 400（缺 e，正常）；version.json 為 v1.1.0；首頁含 1.1.0 更新紀錄與轉傳按鈕程式；sw 快取 linecal-v1.1.0
+- **沒驗證的項目**：LINE App 內實際點擊轉傳按鈕並開啟 shareTargetPicker（需在 LINE 內操作）
