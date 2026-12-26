@@ -1,4 +1,4 @@
-:root { --bg:#FAF6EE; --paper:#FFFDF9; --ink:#2F3343; --sub:#7D7A74; --line:#E8DFD0; --gold:#C49356; --brand:#2B5C8A; --soft:#E6EFF7; --ok:#2F7D4F; --okbg:#EAF4EE; --warn:#9A6B22; --warnbg:#F6EEDD; }
+:root { --bg:#FAF6EE; --paper:#FFFDF9; --ink:#2F3343; --sub:#625f59; --line:#E8DFD0; --gold:#C49356; --brand:#2B5C8A; --soft:#E6EFF7; --ok:#2F7D4F; --okbg:#EAF4EE; --warn:#9A6B22; --warnbg:#F6EEDD; }
 * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
 html { -webkit-text-size-adjust:100%; }
 body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif; -webkit-font-smoothing:antialiased; line-height:1.5; }
@@ -183,3 +183,12 @@ input[type=date], input[type=time] { min-width:0; padding:10px 8px; font-size:15
 .tour-btns button:disabled { opacity:.4; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none!important; transition:none!important; } }
+
+/* 手機操作與輔助閱讀 */
+input::placeholder, textarea::placeholder { color:#66635e; opacity:1; }
+@media (pointer:coarse) {
+  button, a.mini, a.ghost, a.plain, label.qpick, select, input:not([type=checkbox]):not([type=radio]), textarea { min-height:44px; }
+  button { min-width:44px; }
+  .check-inline, .adm-all { min-height:44px; }
+  .tour-btns button { min-height:44px; }
+}

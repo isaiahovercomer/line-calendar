@@ -6,6 +6,7 @@ var API_URL = '/api';
 
 /** 更新紀錄：新的放最上面；版本號顯示在每頁最下面。[版本, 日期, 中文, English] */
 var CHANGELOG = [
+  ['1.1.1', '2026/12/26', '加強安全標頭、快取更新與手機操作體驗', 'Improved security headers, cache updates, and mobile usability'],
   ['1.1.0', '2026/12/22', '三張 LINE 圖卡（邀請卡、名單卡、提醒卡）底部新增「↗ 轉傳給其他群組或朋友」按鈕，點擊後直接開啟 LINE 轉傳挑選器', 'Added a "↗ Forward to Others" button at the bottom of all three LINE Flex cards (invitation, roster, reminder), which opens the LINE share target picker directly'],
   ['1.0.1', '2026/12/21', '填入 Google OAuth Client ID，啟用選擇連動 Google 日曆', 'Added the Google OAuth Client ID to enable Google Calendar sync'],
   ['1.0.0', '2026/12/20', '第一版：白話文／聊天紀錄／網址／海報辨識建立活動（支援多活動批次匯入）、選擇連動 Google 日曆（含 LINE 內建瀏覽器一次性交接與免授權備案／.ics 下載）、LINE 圖卡分享與回覆名單、後台管理、中英文介面、PWA、使用教學', 'Initial release: natural-language and poster recognition (with batch import), Google Calendar sync with LINE external-browser handoff plus link/.ics fallbacks, LINE Flex cards and RSVPs, admin dashboard, bilingual UI, PWA, and user guide'],
@@ -267,7 +268,7 @@ function homeView(j, keepScroll) {
     }).join('') + '</div>';
 
   if (!list.length) {
-    html += '<div class="card empty"><div class="e">📅</div><h2>' + (HOME_TAB === 'upcoming' ? T('還沒有即將到來的活動') : T('這裡還沒有活動')) + '</h2>' +
+    html += '<div class="card empty"><div class="e">📅</div><h2>' + (HOME_TAB === 'upcoming' ? T('還沒有即將到來的活動') : T('這裏還沒有活動')) + '</h2>' +
       '<p class="muted">' + T('貼一段白話文、群組聊天紀錄或海報圖片，快速建立活動並發 LINE 圖卡邀約大家。') + '</p></div>';
   } else {
     html += list.map(function (c) { return eventCardHtml(c, today); }).join('');
@@ -364,7 +365,7 @@ function renderEvent(keepScroll) {
 
   // 活動資訊主卡
   html += '<div class="ev-hero">';
-  if (ev.coverV || ev._coverData) html += '<img class="ev-cover" src="' + esc(coverUrl(ev)) + '" alt="">';
+  if (ev.coverV || ev._coverData) html += '<img class="ev-cover" loading="lazy" decoding="async" src="' + esc(coverUrl(ev)) + '" alt="">';
   html += '<div class="ev-band">' +
     (ev.tag ? '<div class="tag">' + esc(ev.tag) + '</div>' : '') +
     '<h1>' + esc(ev.title) + '</h1>' +
@@ -547,7 +548,7 @@ function renderCreate() {
   html += '<div class="card quick"><h2>' + T('✨ 白話文／海報快速辨識') + '</h2>' +
     '<p class="muted small" style="margin:-4px 0 8px">' + T('輸入白話文、貼上群組聊天紀錄或活動網址，或上傳海報／截圖；可一次辨識多個活動，確認修改後批次建立。') + '</p>' +
     '<textarea id="qText" rows="4" aria-label="' + T('活動內容') + '" placeholder="' + esc(T('例：下週六晚上7點半在會所三樓愛筵，邀大專弟兄姊妹 https://meet.google.com/xxx\n\n也可以一次貼多個活動或群組聊天紀錄')) + '">' + esc(C_TEXT) + '</textarea>' +
-    '<div id="qImg" class="qimg"' + (C_IMG ? '' : ' hidden') + '>' + (C_IMG ? '<img src="' + C_IMG + '" alt=""><span>' + T('已選海報／截圖') + '</span><button type="button" id="qImgX" aria-label="' + T('移除圖片') + '">✕</button>' : '') + '</div>' +
+    '<div id="qImg" class="qimg"' + (C_IMG ? '' : ' hidden') + '>' + (C_IMG ? '<img src="' + esc(C_IMG) + '" alt=""><span>' + T('已選海報／截圖') + '</span><button type="button" id="qImgX" aria-label="' + T('移除圖片') + '">✕</button>' : '') + '</div>' +
     '<div class="two" style="margin-top:8px"><label class="plain qpick" style="margin-top:0">' + T('📷 上傳海報／截圖') + '<input id="qFile" type="file" accept="image/*" hidden></label>' +
     '<button type="button" class="big" id="qGo" style="margin-top:0;padding:11px;font-size:15.5px">' + T('✨ 自動辨識') + '</button></div>' +
     (C_NOTE ? '<div class="hint">' + esc(C_NOTE) + '</div>' : '') + '</div>';

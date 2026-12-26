@@ -36,8 +36,8 @@ cat <<'H'
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="活動行事曆">
 <meta property="og:title" content="LINE 活動行事曆平台">
-<meta property="og:description" content="在 LINE 裡用白話文或海報快速建立活動、分享圖卡邀約，一鍵加入 Google 日曆">
-<meta name="description" content="在 LINE 裡用白話文或海報快速建立活動、分享圖卡邀約，一鍵加入 Google 日曆">
+<meta property="og:description" content="在 LINE 裏用白話文或海報快速建立活動、分享圖卡邀約，一鍵加入 Google 日曆">
+<meta name="description" content="在 LINE 裏用白話文或海報快速建立活動、分享圖卡邀約，一鍵加入 Google 日曆">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://line-calendar.pages.dev/">
 <meta property="og:image" content="https://line-calendar.pages.dev/img/og-image.png">
