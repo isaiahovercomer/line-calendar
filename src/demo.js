@@ -122,7 +122,13 @@ function demoApi(action, x) {
           case 'createEvents': {
             var ids = [];
             (x.events || []).forEach(function (item, idx) {
-              var id = 'edemo' + Date.now() + '_' + idx;
+              var id = item.dedupeKey ? jmnEventId('Ume', jmnSafeKey(item.dedupeKey)) : 'edemo' + Date.now() + '_' + idx;
+              if (item.dedupeKey) { // 匯入：同代碼或同標題＋開始時間就不重複建立
+                var tk = jmnNormTitle(jmnStripDocUrls(item.title)) + '|' + item.date + '|' + (item.allDay ? '' : item.startTime || '');
+                var dup = Object.keys(DEMO_DB.events).filter(function (k) { var o = DEMO_DB.events[k].ev; return k === id || jmnNormTitle(o.title) + '|' + o.date + '|' + (o.allDay ? '' : o.startTime || '') === tk; })[0];
+                if (dup) { ids.push(dup); return; }
+                item = Object.assign({}, item, { title: jmnStripDocUrls(item.title), location: jmnStripDocUrls(item.location), note: jmnStripDocUrls(item.note) });
+              }
               var e = Object.assign({ id: id, open: true, coverV: 0, creator: '簡晨光', creatorId: 'Ume', created: '2026/12/20 12:00:00', updated: '2026/12/20 12:00:00' }, item);
               if (!e.mapUrl && e.location) e.mapUrl = buildGoogleMapsUrl(e.location);
               DEMO_DB.events[id] = { ev: e, rsvps: [{ eventId: id, userId: 'Ume', name: '簡晨光', status: 'yes', guests: 0, note: '', updated: '2026/12/20 12:00:00' }] };

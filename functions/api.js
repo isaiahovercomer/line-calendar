@@ -897,6 +897,104 @@ function buildReminderFlex(ev, rsvps, opts) {
   }
 }
 
+
+
+/* ---------- 從「簡晨光」匯入活動（GET /api/calendar/events 的 JSON → 本平台活動欄位） ---------- */
+var JMN_CATEGORY_THEME = {
+  '特會訓練': 'navy', '主日聚會': 'sky', '禱告與小排': 'sage', '相調活動': 'terracotta',
+  '青年與大專': 'slate', '兒童與家庭': 'ochre', '全時間與服事': 'navy', '其他活動': 'sky'
+};
+/** 移除私人 Google 文件／雲端硬碟網址（docs.google.com、drive.google.com），匯入資料與圖卡都不外洩 */
+function jmnStripDocUrls(s) {
+  return String(s == null ? '' : s)
+    .replace(/(?:https?(?::|%3A)(?:\/\/|%2F%2F))?(?:docs|drive|sheets|slides|forms)(?:\.|%2E)google(?:\.|%2E)com(?:\/|%2F)[^\s"'<>）)\]】」]*/gi, '')
+    .replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+\n/g, '\n').trim();
+}
+/** dedupeKey 不可含私人文件網址：含的話改用原文的雜湊（仍是固定的） */
+function jmnSafeKey(k) {
+  k = String(k == null ? '' : k).trim();
+  if (!k) return '';
+  return jmnStripDocUrls(k) === k ? k.slice(0, 120) : jmnEventId('key', k);
+}
+function jmnNormTitle(s) { return String(s == null ? '' : s).toLowerCase().replace(/[\s　]+|[ -⁯　-〿＀-／：-＠!-\/:-@\[-`{-~]+/g, ''); }
+/** 'YYYY-MM-DD' 或 'YYYY-MM-DDTHH:MM[:SS][Z|±HH:MM]' → { date, time }（有時區就換算成台北時間）；不合法回傳 null */
+function jmnParseWhen(v) {
+  var s = String(v == null ? '' : v).trim();
+  var m = s.match(/^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?\s*(Z|[+-]\d{2}:?\d{2})?)?$/i);
+  if (!m || !calD(m[1])) return null;
+  if (!m[2]) return { date: m[1], time: '' };
+  if (!calValidTime(m[2])) return null;
+  if (m[3]) {
+    var t = new Date(m[1] + 'T' + m[2] + ':00' + (/^z$/i.test(m[3]) ? 'Z' : m[3].length === 5 ? m[3].slice(0, 3) + ':' + m[3].slice(3) : m[3]));
+    if (isNaN(t.getTime())) return null;
+    var tp = new Date(t.getTime() + 8 * 3600e3).toISOString();
+    return { date: tp.slice(0, 10), time: tp.slice(11, 16) };
+  }
+  return { date: m[1], time: m[2] };
+}
+/** 同一人＋同一 dedupeKey 一定得到同一個活動代碼（'j'＋24 碼十六進位），重複匯入由資料庫主鍵擋下，不需要新欄位 */
+function jmnEventId(userId, dedupeKey) {
+  var s = String(userId || '') + '\u0001' + String(dedupeKey || ''), out = '';
+  for (var seed = 0; seed < 3; seed++) {
+    var h = (0x811c9dc5 ^ (seed * 0x9e3779b1)) >>> 0;
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    out += ('00000000' + h.toString(16)).slice(-8);
+  }
+  return 'j' + out;
+}
+/**
+ * 把簡晨光匯出內容轉成本平台活動草稿。
+ * payload：{ ok:true, events:[…] } 或事件陣列（也接受 JSON 字串）；existingEvents：目前已有的活動（可帶 dedupeKey／id）。
+ * 回傳 { events:[草稿，含 dedupeKey], duplicates:[{title,date,reason}], invalid:[{index,reason}], total, error? }，永不拋錯。
+ */
+function normalizeJieminaiEvents(payload, existingEvents) {
+  var out = { events: [], duplicates: [], invalid: [], total: 0 };
+  if (typeof payload === 'string') { try { payload = JSON.parse(payload); } catch (e) { out.error = 'bad-json'; return out; } }
+  var list = Array.isArray(payload) ? payload : (payload && typeof payload === 'object' && Array.isArray(payload.events) ? payload.events : null);
+  if (payload && typeof payload === 'object' && !Array.isArray(payload) && payload.ok === false) { out.error = 'not-ok'; return out; }
+  if (!list) { out.error = payload && payload.ok === false ? 'not-ok' : 'bad-format'; return out; }
+  out.total = list.length;
+  var keys = {}, titleDates = {}, ex = Array.isArray(existingEvents) ? existingEvents : [];
+  ex.forEach(function (e) {
+    if (!e || typeof e !== 'object') return;
+    if (e.dedupeKey) keys[String(e.dedupeKey)] = 1;
+    var d = e.date || (e.startAt ? (jmnParseWhen(e.startAt) || {}).date : '');
+    var st = e.startTime != null ? e.startTime : (e.startAt ? (jmnParseWhen(e.startAt) || {}).time : '');
+    if (e.title && d) titleDates[jmnNormTitle(e.title) + '|' + d + '|' + (e.allDay ? '' : st || '')] = 1;
+  });
+  list.slice(0, 500).forEach(function (r, i) {
+    if (!r || typeof r !== 'object' || Array.isArray(r)) { out.invalid.push({ index: i, reason: 'not-object' }); return; }
+    if (typeof r.title !== 'string') { out.invalid.push({ index: i, reason: 'bad-title' }); return; }
+    if (typeof r.startAt !== 'string' || (r.endAt != null && typeof r.endAt !== 'string')) { out.invalid.push({ index: i, reason: 'bad-date' }); return; }
+    var title = str1(jmnStripDocUrls(r.title).replace(/\s+/g, ' '), 80);
+    var s = jmnParseWhen(r.startAt);
+    if (!title) { out.invalid.push({ index: i, reason: 'no-title' }); return; }
+    if (!s) { out.invalid.push({ index: i, reason: 'bad-date', title: title }); return; }
+    var e = r.endAt ? jmnParseWhen(r.endAt) : null;
+    var allDay = r.allDay === true || r.allDay === 1 || r.allDay === '1' || r.allDay === 'true' || !s.time;
+    var endDate = '', endTime = '';
+    if (e && e.date >= s.date) {
+      if (allDay) endDate = e.date > s.date ? e.date : '';
+      else if (e.time) { endDate = e.date > s.date ? e.date : ''; endTime = e.time; }
+    }
+    var cat = typeof r.category === 'string' ? str1(jmnStripDocUrls(r.category), 40) : '';
+    var key = (typeof r.dedupeKey === 'string' && jmnSafeKey(r.dedupeKey)) || (s.date + '|' + jmnNormTitle(title).slice(0, 40));
+    var draft = {
+      checked: true, title: title, date: s.date, endDate: endDate, startTime: allDay ? '' : s.time, endTime: allDay ? '' : endTime, allDay: allDay,
+      location: str1(jmnStripDocUrls(r.location).replace(/\s+/g, ' '), 120), mapUrl: '', onlineUrl: '', onlineType: '',
+      audience: '', organizer: '', note: str1(jmnStripDocUrls(r.description), 500), tag: cat,
+      theme: JMN_CATEGORY_THEME[cat] || 'sky', dedupeKey: key
+    };
+    var tdKey = jmnNormTitle(title) + '|' + s.date + '|' + (allDay ? '' : s.time);
+    var why = keys[key] ? 'dedupeKey' : titleDates[tdKey] ? 'title-date' : '';
+    if (why) { out.duplicates.push({ title: title, date: s.date, reason: why }); return; }
+    keys[key] = 1; titleDates[tdKey] = 1;
+    out.events.push(draft);
+  });
+  return out;
+}
+function str1(v, n) { return String(v == null ? '' : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ' ').trim().slice(0, n); }
+
 /* ============================================================
    LINE 活動行事曆平台 — Cloudflare Pages Function 後端（/api）
    build.sh 會把 src/shared.js＋這個檔案組成 functions/api.js
@@ -1103,13 +1201,30 @@ async function createEventsBatch(env, user, list, myName) {
   if (!Array.isArray(list) || !list.length) throw bad('請至少勾選一個活動');
   if (list.length > 30) throw bad('一次最多匯入 30 個活動');
   var name = str(myName, 20) || await nameOf(env, user.userId) || user.displayName || '我';
-  var now = stamp(), ids = [], stmts = [];
+  var now = stamp(), ids = [], stmts = [], skipped = [], seen = Object.create(null), seenIds = Object.create(null);
+  if (list.some(function (x) { return x && typeof x.dedupeKey === 'string' && x.dedupeKey; })) { // 匯入：和這位使用者既有活動（標題＋開始時間）比對
+    var rows = await env.DB.prepare('SELECT id, title, date, start_time, all_day FROM events WHERE creator_id = ?').bind(user.userId).all();
+    ((rows && rows.results) || []).forEach(function (r) { seen[jmnNormTitle(r.title) + '|' + r.date + '|' + (r.all_day ? '' : r.start_time || '')] = r.id; });
+    ((rows && rows.results) || []).forEach(function (r) { seenIds[r.id] = 1; });
+  }
   for (var i = 0; i < list.length; i++) {
+    var dk = list[i] && typeof list[i].dedupeKey === 'string' ? jmnSafeKey(list[i].dedupeKey) : '';
+    if (dk) { // 簡晨光匯入：代碼由 使用者＋dedupeKey 決定，重複匯入會被主鍵擋下（INSERT OR IGNORE），並移除私人 Google 文件網址
+      list[i] = Object.assign({}, list[i], { title: jmnStripDocUrls(list[i].title), location: jmnStripDocUrls(list[i].location), note: jmnStripDocUrls(list[i].note), tag: jmnStripDocUrls(list[i].tag), mapUrl: '', onlineUrl: '' });
+    }
     var v = cleanEventInput(list[i]);
-    var id = 'e' + randId(8);
+    if (dk) {
+      var tk = jmnNormTitle(v.title) + '|' + v.date + '|' + (v.allDay ? '' : v.startTime || '');
+      var importId = jmnEventId(user.userId, dk);
+      if (seenIds[importId]) { ids.push(importId); skipped.push(importId); continue; }
+      if (seen[tk]) { ids.push(seen[tk]); skipped.push(seen[tk]); continue; }
+      seen[tk] = importId;
+      seenIds[importId] = 1;
+    }
+    var id = dk ? jmnEventId(user.userId, dk) : 'e' + randId(8);
     ids.push(id);
     var organizer = v.organizer || name;
-    stmts.push(env.DB.prepare('INSERT INTO events (id, title, date, end_date, start_time, end_time, all_day, location, map_url, online_url, online_type, audience, organizer, note, tag, theme, cover_v, open, creator, creator_id, created, updated) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,1,?,?,?,?)')
+    stmts.push(env.DB.prepare('INSERT ' + (dk ? 'OR IGNORE ' : '') + 'INTO events (id, title, date, end_date, start_time, end_time, all_day, location, map_url, online_url, online_type, audience, organizer, note, tag, theme, cover_v, open, creator, creator_id, created, updated) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,1,?,?,?,?)')
       .bind(id, v.title, v.date, v.endDate, v.startTime, v.endTime, v.allDay, v.location, v.mapUrl, v.onlineUrl, v.onlineType, v.audience, organizer, v.note, v.tag, v.theme, name, user.userId, now, now));
     if (list[i].autoRsvp !== false) {
       stmts.push(env.DB.prepare("INSERT OR IGNORE INTO rsvps (event_id, uid, name, status, guests, note, updated) VALUES (?,?,?,'yes',0,'',?)").bind(id, user.userId, name, now));
@@ -1117,6 +1232,7 @@ async function createEventsBatch(env, user, list, myName) {
   }
   stmts.push(env.DB.prepare("UPDATE people SET name = ? WHERE uid = ? AND (name IS NULL OR name = '')").bind(name, user.userId));
   await env.DB.batch(stmts);
+  ids.skipped = skipped;
   return ids;
 }
 
@@ -1556,7 +1672,7 @@ export async function onRequestPost(ctx) {
           break;
         case 'createEvents':
           var newIds = await createEventsBatch(env, user, req.events || [], req.name);
-          out = { ok: true, eventIds: newIds, count: newIds.length };
+          out = { ok: true, eventIds: newIds, count: newIds.length - newIds.skipped.length, skippedIds: newIds.skipped };
           break;
         case 'updateEvent':
           ev = await E(); await needManage(env, user, ev);

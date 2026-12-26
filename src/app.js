@@ -6,6 +6,7 @@ var API_URL = '/api';
 
 /** 更新紀錄：新的放最上面；版本號顯示在每頁最下面。[版本, 日期, 中文, English] */
 var CHANGELOG = [
+  ['1.2.0', '2026/12/27', '新增「從簡晨光匯入活動」：貼上匯出 JSON 或輸入端點網址＋token（只留記憶體），預覽後批次匯入並自動去重；移除私人 Google 文件網址', 'Added "Import from Jieminai": paste exported JSON or use endpoint URL + in-memory token, preview, and batch-import with dedupe; private Google Docs links are stripped'],
   ['1.1.0', '2026/12/22', '三張 LINE 圖卡（邀請卡、名單卡、提醒卡）底部新增「↗ 轉傳給其他群組或朋友」按鈕，點擊後直接開啟 LINE 轉傳挑選器', 'Added a "↗ Forward to Others" button at the bottom of all three LINE Flex cards (invitation, roster, reminder), which opens the LINE share target picker directly'],
   ['1.0.1', '2026/12/21', '填入 Google OAuth Client ID，啟用選擇連動 Google 日曆', 'Added the Google OAuth Client ID to enable Google Calendar sync'],
   ['1.0.0', '2026/12/20', '第一版：白話文／聊天紀錄／網址／海報辨識建立活動（支援多活動批次匯入）、選擇連動 Google 日曆（含 LINE 內建瀏覽器一次性交接與免授權備案／.ics 下載）、LINE 圖卡分享與回覆名單、後台管理、中英文介面、PWA、使用教學', 'Initial release: natural-language and poster recognition (with batch import), Google Calendar sync with LINE external-browser handoff plus link/.ics fallbacks, LINE Flex cards and RSVPs, admin dashboard, bilingual UI, PWA, and user guide'],
@@ -259,6 +260,7 @@ function homeView(j, keepScroll) {
   var list = HOME_TAB === 'created' ? (j.created || []) : HOME_TAB === 'responded' ? (j.responded || []) : upcoming;
   var html = topBar();
   html += '<button class="big" id="newEv" style="margin-top:0;margin-bottom:12px">' + T('＋ 建立活動（白話文／海報辨識）') + '</button>';
+  html += '<button type="button" class="mini" id="jmnOpenHome" style="margin-bottom:12px">' + T('📥 從簡晨光匯入活動') + '</button>';
   html += '<div class="tabs" role="tablist">' +
     [['upcoming', T('即將到來 {n}', { n: upcoming.length })],
      ['created', T('我建立的 {n}', { n: (j.created || []).length })],
@@ -292,6 +294,7 @@ function homeView(j, keepScroll) {
   view(html, keepScroll);
   bindTop('');
   $('newEv').onclick = function () { C_DRAFTS = null; go('new=1'); };
+  $('jmnOpenHome').onclick = function () { jmnImportModal(); };
   $('gcalCfg').onclick = function () { go('page=gcal'); };
   $('mydata').onclick = function () { go('page=mydata'); };
   if ($('adminBtn')) $('adminBtn').onclick = function () { go('page=admin'); };
@@ -552,6 +555,8 @@ function renderCreate() {
     '<button type="button" class="big" id="qGo" style="margin-top:0;padding:11px;font-size:15.5px">' + T('✨ 自動辨識') + '</button></div>' +
     (C_NOTE ? '<div class="hint">' + esc(C_NOTE) + '</div>' : '') + '</div>';
 
+  html += '<div class="card"><button type="button" class="mini" id="jmnOpen">' + T('📥 從簡晨光匯入活動') + '</button></div>';
+
   // 多活動預覽與編輯清單
   var checkedCount = C_DRAFTS.filter(function (d) { return d.checked !== false; }).length;
   html += '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><h2 style="margin:0">' +
@@ -635,6 +640,8 @@ function renderCreate() {
     }).catch(function (e) { btn.disabled = false; btn.textContent = T('✨ 自動辨識'); toast(e.message); });
   };
 
+  $('jmnOpen').onclick = function () { collectDrafts(); jmnImportModal(); };
+
   $('saveAll').onclick = function () {
     collectDrafts();
     var picked = C_DRAFTS.filter(function (d) { return d.checked !== false; });
@@ -657,6 +664,120 @@ function renderCreate() {
     }).catch(function (e) { btn.disabled = false; btn.textContent = T('建立活動並分享圖卡'); toast(e.message); });
   };
   autoTour('create');
+}
+
+/* ================= 從簡晨光匯入活動（token 只放記憶體，不寫入任何儲存、網址或資料庫） ================= */
+/** 驗證端點網址：只允許 https、不可含帳密或 token 類查詢參數 */
+function jmnCheckUrl(raw) {
+  var u; try { u = new URL(String(raw || '').trim()); } catch (e) { return { error: T('網址格式不正確') }; }
+  if (u.protocol !== 'https:') return { error: T('只能使用 https 網址') };
+  if (u.username || u.password) return { error: T('網址不可包含帳號密碼') };
+  var bad = false; u.searchParams.forEach(function (v, k) { if (/token|key|secret|auth|password|bearer/i.test(k)) bad = true; });
+  if (bad) return { error: T('網址不可帶 token 參數，請在下方的 token 欄位輸入') };
+  return { url: u.toString() };
+}
+function jmnImportModal() {
+  var JD = null, busy = false, started = false, chunks = null, cards = {};
+  var m = modal('<h2>' + T('📥 從簡晨光匯入活動') + '</h2>' +
+    '<p class="muted small">' + T('貼上簡晨光匯出的 JSON，或輸入端點網址與 token（只留在記憶體，不會儲存）。匯入時不會自動傳送 LINE 訊息或寫入 Google 日曆。') + '</p>' +
+    '<textarea id="jText" rows="5" aria-label="JSON" placeholder="{&quot;ok&quot;:true,&quot;events&quot;:[…]}"></textarea>' +
+    '<details style="margin-top:8px"><summary>' + T('改用端點網址＋token（選填）') + '</summary>' +
+    '<input id="jUrl" inputmode="url" autocomplete="off" placeholder="https://…/api/calendar/events">' +
+    '<input id="jTok" type="password" autocomplete="off" placeholder="token">' +
+    '<button type="button" class="mini" id="jFetch">' + T('取得活動') + '</button></details>' +
+    '<button type="button" class="mini" id="jPrev" style="margin-top:8px">' + T('預覽') + '</button>' +
+    '<div id="jOut"></div><div id="jMsg"></div><div id="jCards"></div><button type="button" class="plain" data-close style="margin-top:10px">' + T('關閉') + '</button>');
+  var out = m.querySelector('#jOut');
+  m.addEventListener('click', function (e) {
+    if ((e.target === m || e.target.closest('[data-close]')) && started && !busy) {
+      cacheDrop('home');
+      if (!PARAMS.get('e') && !PARAMS.has('new') && !PARAMS.get('page')) renderHome();
+    }
+  });
+  function preview(payload) {
+    if (busy || started) { toast(T('匯入進行中或已開始，請關閉後重新開啟再預覽')); return Promise.resolve(); }
+    var ses = getSession(), uid = ses ? ses.uid : '';
+    return api('home').then(function (h) {
+      var have = {}; (h.events || []).forEach(function (e) { have[e.id] = 1; });
+      var r = normalizeJieminaiEvents(payload, h.events || []);
+      r.events = r.events.filter(function (d) { if (have[jmnEventId(uid, d.dedupeKey)]) { r.duplicates.push({ title: d.title, date: d.date, reason: 'dedupeKey' }); return false; } return true; });
+      return r;
+    }).then(function (r) {
+      JD = r;
+      if (r.error) { out.innerHTML = '<div class="hint">' + T('內容格式不正確，請確認是簡晨光匯出的 JSON') + '</div>'; return; }
+      out.innerHTML = '<p class="small">' + T('可匯入 {n} 個，重複略過 {d} 個，無效 {i} 個', { n: r.events.length, d: r.duplicates.length, i: r.invalid.length }) + '</p>' +
+        '<ul class="small">' + r.events.map(function (d) { return '<li>' + esc(d.date + (d.startTime ? ' ' + d.startTime : '') + '　' + d.title) + '</li>'; }).join('') + '</ul>' +
+        (r.events.length ? '<button type="button" class="big" id="jGo">' + T('匯入 {n} 個活動', { n: r.events.length }) + '</button>' : '');
+      var go = out.querySelector('#jGo'); if (go) go.onclick = function () { doImport(go); };
+    }).catch(function (e) { out.innerHTML = '<div class="hint">' + esc(e.message) + '</div>'; });
+  }
+  function doImport(btn) {
+    if (busy) return; busy = true; started = true; btn.disabled = true; btn.textContent = T('建立中…');
+    m.querySelector('#jPrev').disabled = true;
+    if (!chunks) { chunks = []; for (var i = 0; i < JD.events.length; i += 30) chunks.push({ list: JD.events.slice(i, i + 30), ok: false }); }
+    var chain = Promise.resolve();
+    chunks.forEach(function (ch) {
+      if (ch.ok) return; // 只重試失敗的批次
+      chain = chain.then(function () {
+        return api('createEvents', { events: ch.list }).then(function (j) { ch.ok = true; return Promise.all((j.eventIds || []).map(loadCard)); }, function () { });
+      });
+    });
+    chain.then(function () {
+      busy = false; cacheDrop('home');
+      var failed = chunks.filter(function (c) { return !c.ok; }).reduce(function (n, c) { return n + c.list.length; }, 0);
+      showCards();
+      var msg = m.querySelector('#jMsg'), n = Object.keys(cards).length;
+      if (!failed) { btn.remove(); msg.innerHTML = '<div class="hint">' + T('已成功建立 {n} 個活動 🎉', { n: n }) + '</div>'; return; }
+      btn.disabled = false; btn.textContent = T('重試失敗的部分');
+      msg.innerHTML = '<div class="hint">' + T('成功 {n} 個，失敗 {f} 個；可再按一次重試（已建立的不會重複）', { n: n, f: failed }) + '</div>';
+    });
+  }
+  function cardHtml(c) {
+    var ev = c.ev, st = c.status;
+    return '<div class="card" data-jc="' + esc(ev.id) + '" style="padding:10px 12px"><b>' + esc(ev.title) + '</b>' +
+      '<div class="muted small">' + esc(calWhenLabel(ev)) + '</div>' +
+      (ev.location ? '<div class="muted small">📍 ' + esc(ev.location) + '</div>' : '') +
+      '<div style="display:flex;gap:6px;padding:6px 0">' + [['yes', T('參加')], ['maybe', T('考慮中')], ['no', T('無法參加')]].map(function (b) {
+        return '<button type="button" class="mini" data-jr="' + b[0] + '" aria-pressed="' + (st === b[0]) + '"' + (st === b[0] ? ' style="background:var(--brand);color:#fff"' : '') + '>' + b[1] + '</button>';
+      }).join('') + '</div>' +
+      '<button type="button" class="mini" data-jshare="1">' + T('↗ 傳送邀請圖卡') + '</button> ' +
+      '<a class="mini" href="' + esc('?e=' + encodeURIComponent(ev.id) + (DEMO ? '&demo' : '')) + '" data-jopen="1">' + T('開啟活動') + '</a></div>';
+  }
+  function showCards() {
+    m.querySelector('#jCards').innerHTML = Object.keys(cards).map(function (id) { return cardHtml(cards[id]); }).join('');
+  }
+  function loadCard(id) {
+    return api('event', { eventId: id }).then(function (j) {
+      var uid = (getSession() || {}).uid, mine = (j.rsvps || []).filter(function (r) { return r.userId === uid; })[0];
+      cards[id] = { ev: j.event, rsvps: j.rsvps || [], status: mine ? mine.status : '' };
+    }).catch(function () { });
+  }
+  m.querySelector('#jCards').onclick = function (e) {
+    var t = e.target, card = t.closest && t.closest('[data-jc]');
+    if (!card) return;
+    var c = cards[card.dataset.jc];
+    if (t.closest('[data-jopen]')) { e.preventDefault(); m.remove(); go('e=' + c.ev.id); return; }
+    var r = t.closest('[data-jr]');
+    if (r) {
+      api('rsvp', { eventId: c.ev.id, status: r.dataset.jr, guests: 0, note: '' }).then(function (j) {
+        c.status = r.dataset.jr; if (j.rsvps) c.rsvps = j.rsvps; cacheDrop('home'); showCards();
+      }).catch(function (er) { toast(er.message); });
+      return;
+    }
+    if (t.closest('[data-jshare]')) pickFlex(buildInviteFlex(c.ev, c.rsvps, flexOpts())); // 只在使用者按下時才分享
+  };
+  m.querySelector('#jPrev').onclick = function () { var t = m.querySelector('#jText').value.trim(); if (!t) { toast(T('請貼上 JSON')); return; } preview(t); };
+  m.querySelector('#jFetch').onclick = function () {
+    var chk = jmnCheckUrl(m.querySelector('#jUrl').value), tok = m.querySelector('#jTok').value.trim(), b = this;
+    if (chk.error) { toast(chk.error); return; }
+    if (!tok) { toast(T('請輸入 token')); return; }
+    b.disabled = true;
+    fetch(chk.url, { method: 'GET', headers: { Authorization: 'Bearer ' + tok, Accept: 'application/json' }, redirect: 'error', credentials: 'omit', referrerPolicy: 'no-referrer' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP'); return r.json(); })
+      .then(function (j) { m.querySelector('#jTok').value = ''; tok = ''; return preview(j); })
+      .catch(function () { toast(T('無法連線（可能是 CORS 限制或網路問題），請改用貼上 JSON')); })
+      .then(function () { b.disabled = false; });
+  };
 }
 
 /* ================= 編輯活動（建立者／管理員） ================= */
