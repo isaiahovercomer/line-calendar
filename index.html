@@ -12,8 +12,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="活動行事曆">
 <meta property="og:title" content="LINE 活動行事曆平台">
-<meta property="og:description" content="在 LINE 裡用白話文或海報快速建立活動、分享圖卡邀約，一鍵加入 Google 日曆">
-<meta name="description" content="在 LINE 裡用白話文或海報快速建立活動、分享圖卡邀約，一鍵加入 Google 日曆">
+<meta property="og:description" content="在 LINE 裏用白話文或海報快速建立活動、分享圖卡邀約，一鍵加入 Google 日曆">
+<meta name="description" content="在 LINE 裏用白話文或海報快速建立活動、分享圖卡邀約，一鍵加入 Google 日曆">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://line-calendar.pages.dev/">
 <meta property="og:image" content="https://line-calendar.pages.dev/img/og-image.png">
@@ -28,7 +28,7 @@
 <link rel="preconnect" href="https://static.line-scdn.net" crossorigin>
 <link rel="preload" href="icons/icon-192.png" as="image">
 <style>
-:root { --bg:#FAF6EE; --paper:#FFFDF9; --ink:#2F3343; --sub:#7D7A74; --line:#E8DFD0; --gold:#C49356; --brand:#2B5C8A; --soft:#E6EFF7; --ok:#2F7D4F; --okbg:#EAF4EE; --warn:#9A6B22; --warnbg:#F6EEDD; }
+:root { --bg:#FAF6EE; --paper:#FFFDF9; --ink:#2F3343; --sub:#625f59; --line:#E8DFD0; --gold:#C49356; --brand:#2B5C8A; --soft:#E6EFF7; --ok:#2F7D4F; --okbg:#EAF4EE; --warn:#9A6B22; --warnbg:#F6EEDD; }
 * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
 html { -webkit-text-size-adjust:100%; }
 body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif; -webkit-font-smoothing:antialiased; line-height:1.5; }
@@ -213,6 +213,15 @@ input[type=date], input[type=time] { min-width:0; padding:10px 8px; font-size:15
 .tour-btns button:disabled { opacity:.4; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none!important; transition:none!important; } }
+
+/* 手機操作與輔助閱讀 */
+input::placeholder, textarea::placeholder { color:#66635e; opacity:1; }
+@media (pointer:coarse) {
+  button, a.mini, a.ghost, a.plain, label.qpick, select, input:not([type=checkbox]):not([type=radio]), textarea { min-height:44px; }
+  button { min-width:44px; }
+  .check-inline, .adm-all { min-height:44px; }
+  .tour-btns button { min-height:44px; }
+}
 </style>
 </head>
 <body>
@@ -1124,6 +1133,7 @@ var API_URL = '/api';
 
 /** 更新紀錄：新的放最上面；版本號顯示在每頁最下面。[版本, 日期, 中文, English] */
 var CHANGELOG = [
+  ['1.1.1', '2026/12/26', '加強安全標頭、快取更新與手機操作體驗', 'Improved security headers, cache updates, and mobile usability'],
   ['1.1.0', '2026/12/22', '三張 LINE 圖卡（邀請卡、名單卡、提醒卡）底部新增「↗ 轉傳給其他群組或朋友」按鈕，點擊後直接開啟 LINE 轉傳挑選器', 'Added a "↗ Forward to Others" button at the bottom of all three LINE Flex cards (invitation, roster, reminder), which opens the LINE share target picker directly'],
   ['1.0.1', '2026/12/21', '填入 Google OAuth Client ID，啟用選擇連動 Google 日曆', 'Added the Google OAuth Client ID to enable Google Calendar sync'],
   ['1.0.0', '2026/12/20', '第一版：白話文／聊天紀錄／網址／海報辨識建立活動（支援多活動批次匯入）、選擇連動 Google 日曆（含 LINE 內建瀏覽器一次性交接與免授權備案／.ics 下載）、LINE 圖卡分享與回覆名單、後台管理、中英文介面、PWA、使用教學', 'Initial release: natural-language and poster recognition (with batch import), Google Calendar sync with LINE external-browser handoff plus link/.ics fallbacks, LINE Flex cards and RSVPs, admin dashboard, bilingual UI, PWA, and user guide'],
@@ -1385,7 +1395,7 @@ function homeView(j, keepScroll) {
     }).join('') + '</div>';
 
   if (!list.length) {
-    html += '<div class="card empty"><div class="e">📅</div><h2>' + (HOME_TAB === 'upcoming' ? T('還沒有即將到來的活動') : T('這裡還沒有活動')) + '</h2>' +
+    html += '<div class="card empty"><div class="e">📅</div><h2>' + (HOME_TAB === 'upcoming' ? T('還沒有即將到來的活動') : T('這裏還沒有活動')) + '</h2>' +
       '<p class="muted">' + T('貼一段白話文、群組聊天紀錄或海報圖片，快速建立活動並發 LINE 圖卡邀約大家。') + '</p></div>';
   } else {
     html += list.map(function (c) { return eventCardHtml(c, today); }).join('');
@@ -1482,7 +1492,7 @@ function renderEvent(keepScroll) {
 
   // 活動資訊主卡
   html += '<div class="ev-hero">';
-  if (ev.coverV || ev._coverData) html += '<img class="ev-cover" src="' + esc(coverUrl(ev)) + '" alt="">';
+  if (ev.coverV || ev._coverData) html += '<img class="ev-cover" loading="lazy" decoding="async" src="' + esc(coverUrl(ev)) + '" alt="">';
   html += '<div class="ev-band">' +
     (ev.tag ? '<div class="tag">' + esc(ev.tag) + '</div>' : '') +
     '<h1>' + esc(ev.title) + '</h1>' +
@@ -1665,7 +1675,7 @@ function renderCreate() {
   html += '<div class="card quick"><h2>' + T('✨ 白話文／海報快速辨識') + '</h2>' +
     '<p class="muted small" style="margin:-4px 0 8px">' + T('輸入白話文、貼上群組聊天紀錄或活動網址，或上傳海報／截圖；可一次辨識多個活動，確認修改後批次建立。') + '</p>' +
     '<textarea id="qText" rows="4" aria-label="' + T('活動內容') + '" placeholder="' + esc(T('例：下週六晚上7點半在會所三樓愛筵，邀大專弟兄姊妹 https://meet.google.com/xxx\n\n也可以一次貼多個活動或群組聊天紀錄')) + '">' + esc(C_TEXT) + '</textarea>' +
-    '<div id="qImg" class="qimg"' + (C_IMG ? '' : ' hidden') + '>' + (C_IMG ? '<img src="' + C_IMG + '" alt=""><span>' + T('已選海報／截圖') + '</span><button type="button" id="qImgX" aria-label="' + T('移除圖片') + '">✕</button>' : '') + '</div>' +
+    '<div id="qImg" class="qimg"' + (C_IMG ? '' : ' hidden') + '>' + (C_IMG ? '<img src="' + esc(C_IMG) + '" alt=""><span>' + T('已選海報／截圖') + '</span><button type="button" id="qImgX" aria-label="' + T('移除圖片') + '">✕</button>' : '') + '</div>' +
     '<div class="two" style="margin-top:8px"><label class="plain qpick" style="margin-top:0">' + T('📷 上傳海報／截圖') + '<input id="qFile" type="file" accept="image/*" hidden></label>' +
     '<button type="button" class="big" id="qGo" style="margin-top:0;padding:11px;font-size:15.5px">' + T('✨ 自動辨識') + '</button></div>' +
     (C_NOTE ? '<div class="hint">' + esc(C_NOTE) + '</div>' : '') + '</div>';
@@ -2357,7 +2367,7 @@ function renderGuide() {
   setBrand(null);
   var items = [
     [T('1. 白話文或海報快速建立活動'), T('按首頁「建立活動」，直接輸入一句白話文（例：「下週六晚上7點半在會所三樓愛筵，邀大專弟兄姊妹」）、貼上群組聊天紀錄、活動網址，或上傳活動海報截圖。系統會先以中文日期規則解析，並用 AI 補全地點地圖、線上會議平台（Zoom / Google Meet / Teams / LINE）與對象；一次包含多個活動也能勾選批次建立。')],
-    [T('2. 發送 LINE 圖卡邀約與回覆名單'), T('活動建立後點「發送活動邀請卡」，在聊天室裡會直接發到該群組，外部則可選擇好友或群組；非 LINE 環境也能分享文字、複製連結或出示 QR Code。大家點卡片即可回覆「參加／待定／不參加」、填同行人數與留言，並隨時分享最新名單卡或提醒卡。')],
+    [T('2. 發送 LINE 圖卡邀約與回覆名單'), T('活動建立後點「發送活動邀請卡」，在聊天室裏會直接發到該群組，外部則可選擇好友或群組；非 LINE 環境也能分享文字、複製連結或出示 QR Code。大家點卡片即可回覆「參加／待定／不參加」、填同行人數與留言，並隨時分享最新名單卡或提醒卡。')],
     [T('3. 選擇連動 Google 日曆（含免授權備案）'), T('在活動頁或首頁「Google 日曆設定」中，選擇你有編輯權限的 Google 日曆並記住為預設，一鍵寫入並記錄活動編號；之後若活動修改，再次點擊會自動更新而不重複建立。若在 LINE 內建瀏覽器點選，系統會產生 15 分鐘一次性交接碼帶你用外部瀏覽器完成授權。不授權也可直接點「Google 日曆連結」或下載 `.ics` 檔（支援 Apple 日曆／Outlook）。')],
     [T('4. 隱私、個人資料與後台管理'), T('本平台僅在瀏覽器使用短期 Google access token，不在伺服器保存任何 Google 權杖。你可以在「我的個人資料」檢視並一鍵刪除自己的資料；建立者與平台管理員可在「後台管理」集中管理活動。')],
   ];
@@ -2690,7 +2700,7 @@ var EN = {
   '我建立的 {n}': 'Created ({n})',
   '我回覆的 {n}': 'Responded ({n})',
   '還沒有即將到來的活動': 'No upcoming events yet',
-  '這裡還沒有活動': 'No events here yet',
+  '這裏還沒有活動': 'No events here yet',
   '貼一段白話文、群組聊天紀錄或海報圖片，快速建立活動並發 LINE 圖卡邀約大家。': 'Paste natural text, chat logs, or a poster image to create events and invite friends via LINE cards.',
   '✅ 參加': '✅ Going',
   '🤔 待定': '🤔 Maybe',
