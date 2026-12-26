@@ -20,7 +20,7 @@ var EN = {
   '我建立的 {n}': 'Created ({n})',
   '我回覆的 {n}': 'Responded ({n})',
   '還沒有即將到來的活動': 'No upcoming events yet',
-  '這裡還沒有活動': 'No events here yet',
+  '這裏還沒有活動': 'No events here yet',
   '貼一段白話文、群組聊天紀錄或海報圖片，快速建立活動並發 LINE 圖卡邀約大家。': 'Paste natural text, chat logs, or a poster image to create events and invite friends via LINE cards.',
   '✅ 參加': '✅ Going',
   '🤔 待定': '🤔 Maybe',
