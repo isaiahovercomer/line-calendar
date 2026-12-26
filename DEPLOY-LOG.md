@@ -37,3 +37,16 @@
 - **測試**：`npm test` 25/25 通過；gitleaks 無外洩
 - **線上實測**：/ 200、/?demo 200、GET /api 200、/app-manifest 200、/ics 400（缺 e，正常）；version.json 為 v1.1.0；首頁含 1.1.0 更新紀錄與轉傳按鈕程式；sw 快取 linecal-v1.1.0
 - **沒驗證的項目**：LINE App 內實際點擊轉傳按鈕並開啟 shareTargetPicker（需在 LINE 內操作）
+
+## v1.2.0 從簡晨光匯入活動 — 2026-12-27 03:34 台北時間（2026-12-26 11:34 美西）
+
+- **核准來源**：Isaiah 於聊天中選擇「部署「簡晨光」Worker 並推送部署 line-calendar」（t147s619）
+- **變更**：支援貼上 JSON 或輸入端點＋僅存於記憶體的 token，預覽並去重批次匯入活動；合併遠端 main 的 v1.1.1（23f8732），保留其安全標頭、快取與手機操作優化；CSP `connect-src` 僅新增「簡晨光」Worker 網域，使端點匯入可正常運作
+- **commit**：`893d315`（功能 commit `f4aae30`，已 push 到 origin/main）
+- **部署指令**：`wrangler pages deploy . --project-name line-calendar --branch main --commit-hash "$(git rev-parse HEAD)"`
+- **Production Deployment ID**：`bf14b164-8b23-4d4a-8d75-c4c400d0d1eb`（https://bf14b164.line-calendar.pages.dev）
+- **回滾目標**：`3f715803-ee77-4031-ae41-0d4898526013`（https://3f715803.line-calendar.pages.dev，部署前實際線上版本 v1.1.1）；更早版本 `3590ba14-a264-405d-9c6b-47599bcd5dc9`（v1.1.0）
+- **D1**：無 migration
+- **測試**：`npm test` 32/32 通過；gitleaks 無外洩
+- **線上實測**：正式站與預覽站 / 200、/?demo 200、GET /api 200、/app-manifest 200、/ics 400（缺 e，正常）；version.json 為 v1.2.0；sw 快取 linecal-v1.2.0；首頁與本機建置一致；CSP 與 Worker CORS 預檢（204）正常
+- **沒驗證的項目**：LINE App 內登入後實際匯入活動；本次未發送任何 LINE 訊息，未寫入真實日曆或文件
